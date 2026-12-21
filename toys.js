@@ -223,7 +223,6 @@
       const gl = M.goal;
       if (b.goalCd <= 0 && Math.abs(p.z) < gl.hw && p.y < gl.h + 2 && Math.abs(p.x) > gl.x + 1.5) {
         b.goalCd = 999; b.resetT = 3.5;
-        G.onGoalScored && G.onGoalScored(p.x > 0 ? 0 : 1);
       }
     },
     applyState(a) {
