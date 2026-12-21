@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kart Kapers – Multiplayer Kart Stunt Sandbox</title>
+<meta name="description" content="A peer-to-peer 3D kart stunt sandbox for up to 5 friends. No server, no sign-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- ========== HOME ========== -->
+<div id="home">
+  <div class="card">
+    <h1 class="logo">KART KAPERS</h1>
+    <p class="tag">Bumper-kart stunt sandbox · up to 5 friends · no server needed</p>
+
+    <label class="lbl" for="nameInput">Player name</label>
+    <input id="nameInput" class="inp" maxlength="12" placeholder="Speedy" autocomplete="off">
+
+    <label class="lbl">Kart color</label>
+    <div id="swatches" class="swatches"></div>
+
+    <button id="createBtn" class="btn big">🏁 Create Room</button>
+
+    <div class="sep">OR JOIN A FRIEND</div>
+    <div class="row" style="margin-top:10px">
+      <input id="codeInput" class="inp code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+      <button id="joinBtn" class="btn join">Join Room</button>
+    </div>
+    <div id="homeMsg"></div>
+    <div class="keys">
+      <b>W A S D</b>/<b>Arrows</b> drive · <b>Shift</b> nitro · <b>Space</b> hop/drift · <b>E</b> use toy · <b>H</b> horn · <b>R</b> reset<br>
+      In the air: steer to spin, <b>W</b>/<b>S</b> to flip · Phones &amp; tablets get touch controls automatically
+    </div>
+  </div>
+</div>
+
+<!-- ========== HUD ========== -->
+<div id="hud" class="hidden">
+  <div id="hudTL">
+    <div class="panel room">
+      <div><small>ROOM CODE</small><div class="code" id="roomCode">----</div></div>
+      <button class="mini" id="copyBtn">Copy</button>
+    </div>
+    <div class="panel" id="plist"></div>
+  </div>
+
+  <div id="hudTop">
+    <div class="panel score"><span class="r" id="scRed">0</span><small>RED ⚽ BLUE</small><span class="b" id="scBlue">0</span></div>
+    <div class="panel" id="crownInfo">👑 Crown is waiting on top of the Spiral Tower</div>
+  </div>
+
+  <div id="hudTR">
+    <canvas id="minimap" class="panel" width="280" height="280"></canvas>
+    <div class="ibtns">
+      <button class="ib" id="btnReset" title="Reset kart (R)">🔄</button>
+      <button class="ib" id="btnMute" title="Mute">🔊</button>
+      <button class="ib" id="btnTouch" title="Toggle touch controls">📱</button>
+      <button class="ib" id="btnLeave" title="Leave room">🚪</button>
+    </div>
+  </div>
+
+  <div id="hudBottom">
+    <div class="panel gauge">
+      <div class="top"><div id="speed">0<small>km/h</small></div><div id="pts">⭐ 0</div></div>
+      <div class="bar"><div id="nitroFill"></div></div>
+    </div>
+    <div class="panel" id="toySlot"></div>
+  </div>
+  <div id="megaTimer"></div>
+</div>
+
+<div id="banners"></div>
+<div id="toast"></div>
+
+<!-- ========== TOUCH CONTROLS ========== -->
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="tbtn" id="bGas" data-act="gas"><div><span>⛽</span>GAS</div></div>
+  <div class="tbtn" id="bBrake" data-act="brake"><div><span>🛑</span>BRAKE</div></div>
+  <div class="tbtn" id="bBoost" data-act="boost"><div><span>🔥</span>BOOST</div></div>
+  <div class="tbtn" id="bHop" data-act="hop"><div><span>⤴️</span>HOP</div></div>
+  <div class="tbtn" id="bToy" data-act="toy"><div><span>🎁</span>TOY</div></div>
+  <div class="tbtn" id="bHorn" data-act="horn"><div><span>📯</span></div></div>
+</div>
+
+<!-- ========== HOST LOST ========== -->
+<div id="overlay" class="hidden">
+  <h2>Host disconnected</h2>
+  <p>The room was closed because the host left.</p>
+  <button class="btn big" id="homeBtn" style="width:auto;padding:14px 30px">Return to Home Screen</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="network.js"></script>
+<script src="map.js"></script>
+<script src="toys.js"></script>
+<script src="kart.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
