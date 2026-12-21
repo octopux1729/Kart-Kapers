@@ -4,7 +4,7 @@
   const G = (window.G = window.G || {});
   const T = THREE;
   const PI = Math.PI, STEP = 1.2;
-  const M = (G.Map = { surfaces: [], walls: [], pads: [], rings: [], boxSpots: [], clouds: [], BOUND: 118, labels: [] });
+  const M = (G.Map = { surfaces: [], walls: [], pads: [], rings: [], boxSpots: [], clouds: [], BOUND: 180, labels: [] });
   const Q = { h: 0, blocked: false };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -12,7 +12,38 @@
 
   M.crownSpawn = new T.Vector3(85, 32.6, -80);
   M.tower = { x: 85, z: -80, rIn: 12, rOut: 22, pitch: 10, turns: 3, top: 30 };
+  M.tower.jumpGate = { phi: 3 * PI, radius: 17 };
   M.goal = { x: 60, hw: 11, h: 9, d: 8 };
+  const coaster = (M.coaster = {
+    cx: 134, cz: 0, rx: 28, rz: 42, width: 13, steps: 128, samples: [], gates: [],
+    height(t) { return 4.5 + 2 * Math.sin(t) + 1.2 * Math.sin(2 * t); },
+    point(t) { return { x: this.cx + this.rx * Math.cos(t), y: this.height(t), z: this.cz + this.rz * Math.sin(t) }; },
+    ramp: {
+      cx: 0, cz: 9, halfWidth: 6.5, halfLength: 9,
+      height(lz) { return 4.5 * clamp((9 - lz) / 18, 0, 1); }
+    },
+    heightAt(x, z) {
+      if (x < this.cx - this.rx - this.width || x > this.cx + this.rx + this.width ||
+          z < this.cz - this.rz - this.width || z > this.cz + this.rz + this.width) return null;
+      let best = Infinity, height = null;
+      for (let i = 0; i < this.samples.length; i++) {
+        const a = this.samples[i], b = this.samples[(i + 1) % this.samples.length];
+        const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz;
+        const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1);
+        const px = a.x + dx * t, pz = a.z + dz * t, d2 = (x - px) ** 2 + (z - pz) ** 2;
+        if (d2 < best) { best = d2; height = a.y + (b.y - a.y) * t; }
+      }
+      return best <= (this.width / 2) ** 2 ? height : null;
+    }
+  });
+  coaster.ramp.cx = coaster.cx - coaster.rx - 1;
+  coaster.ramp.halfWidth = coaster.width / 2;
+  for (let i = 0; i < coaster.steps; i++) coaster.samples.push(coaster.point(i * 2 * PI / coaster.steps));
+  [PI / 2, 3 * PI / 2].forEach((t, i) => {
+    const p = coaster.point(t), before = coaster.point(t - 0.01), after = coaster.point(t + 0.01);
+    const tx = after.x - before.x, tz = after.z - before.z, len = Math.hypot(tx, tz) || 1;
+    coaster.gates.push({ x: p.x, z: p.z, y: p.y, nx: -tz / len, nz: tx / len, halfWidth: coaster.width / 2, color: i ? 0xff4fa3 : 0xffd23f });
+  });
   M.spawn = function (pid) {
     const a = pid * PI * 2 / 5 + 0.6, r = 17;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -52,6 +83,16 @@
   }
   function addCircle(x, z, r, y0, y1, bounce) {
     M.walls.push({ k: 'c', x, z, r, y0, y1, bounce: bounce == null ? 0.4 : bounce });
+  }
+  function jumpGate(x, z, y, nx, nz, halfWidth, color) {
+    const rot = Math.atan2(-nz, nx), height = 2.7;
+    const barBottom = y + 1.25, barTop = y + 1.85;
+    for (const side of [-1, 1]) {
+      box(0.8, height, 0.9, color, x + nx * halfWidth * side, y + height / 2, z + nz * halfWidth * side);
+    }
+    const beam = box(halfWidth * 2, 0.55, 1.1, color, x, y + 1.55, z);
+    beam.rotation.y = rot;
+    addBox(x, z, halfWidth, 0.65, rot, barBottom, barTop, 0.25);
   }
   M.collide = function (p, r, yb, yt, isBall, cb) {
     const W = M.walls;
@@ -242,6 +283,7 @@
     buildMegaRamp();
     buildSkyBridge();
     buildPipes();
+    buildCoaster();
     buildTower();
     buildPark();
     buildPlatforms();
@@ -256,6 +298,7 @@
     label('🛹 HALF-PIPE', 85, 25, 50, '#ff4fa3');
     label('🥣 THE BOWL', -85, 24, 70, '#b15cff');
     label('💨 BOOST & BUMPER PARK', 0, 20, 85, '#35e0ff');
+    label('🎢 SKYLOOP COASTER', 134, 18, 0, '#35e0ff');
   };
 
   /* ---------- perimeter ---------- */
@@ -269,9 +312,49 @@
       const m = new T.Mesh(new T.BoxGeometry(w, 7, d), new T.MeshLambertMaterial({ map: t }));
       m.position.set(x, 3.5, z); S.add(m);
     };
-    mk(246, 2, 0, -121); mk(246, 2, 0, 121); mk(2, 246, -121, 0); mk(2, 246, 121, 0);
-    addBox(0, -121, 123, 1, 0, -10, 400, 0.45); addBox(0, 121, 123, 1, 0, -10, 400, 0.45);
-    addBox(-121, 0, 1, 123, 0, -10, 400, 0.45); addBox(121, 0, 1, 123, 0, -10, 400, 0.45);
+    const edge = M.BOUND + 1, size = M.BOUND * 2 + 4, reach = M.BOUND + 3;
+    mk(size, 2, 0, -edge); mk(size, 2, 0, edge); mk(2, size, -edge, 0); mk(2, size, edge, 0);
+    addBox(0, -edge, reach, 1, 0, -10, 400, 0.45); addBox(0, edge, reach, 1, 0, -10, 400, 0.45);
+    addBox(-edge, 0, 1, reach, 0, -10, 400, 0.45); addBox(edge, 0, 1, reach, 0, -10, 400, 0.45);
+  }
+
+  /* ---------- elevated, hilly roller-coaster circuit ---------- */
+  function buildCoaster() {
+    const C = M.coaster;
+    M.surfaces.push({ solid: false, h: (x, z) => C.heightAt(x, z) });
+
+    const ribbon = (halfWidth, yOffset, color) => {
+      const positions = [], samples = C.samples;
+      const push = p => positions.push(p[0], p[1], p[2]);
+      for (let i = 0; i < samples.length; i++) {
+        const a = samples[i], b = samples[(i + 1) % samples.length];
+        const prev = samples[(i + samples.length - 1) % samples.length], next = samples[(i + 2) % samples.length];
+        const tx = next.x - prev.x, tz = next.z - prev.z, len = Math.hypot(tx, tz) || 1;
+        const nx = -tz / len, nz = tx / len;
+        const leftA = [a.x + nx * halfWidth, a.y + yOffset, a.z + nz * halfWidth];
+        const rightA = [a.x - nx * halfWidth, a.y + yOffset, a.z - nz * halfWidth];
+        const leftB = [b.x + nx * halfWidth, b.y + yOffset, b.z + nz * halfWidth];
+        const rightB = [b.x - nx * halfWidth, b.y + yOffset, b.z - nz * halfWidth];
+        [leftA, rightA, leftB, rightA, rightB, leftB].forEach(push);
+      }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      geo.computeVertexNormals();
+      S.add(new T.Mesh(geo, mat(color, { side: T.DoubleSide })));
+    };
+    ribbon(C.width / 2, 0, 0x4262b8);
+    ribbon(0.16, 0.08, 0xffd23f);
+
+    C.samples.forEach((p, i) => {
+      if (i % 16 === 0) cyl(0.7, 1, p.y, 0x6979aa, p.x, p.y / 2, p.z, 8);
+    });
+
+    hfSurface({
+      cx: C.ramp.cx, cz: C.ramp.cz, rot: 0, hw: C.ramp.halfWidth, hl: C.ramp.halfLength, nx: 14, nz: 20,
+      fn: (lx, lz) => C.ramp.height(lz), c1: 0x35e0ff, c2: 0x7df3ff
+    });
+
+    C.gates.forEach(g => jumpGate(g.x, g.z, g.y, g.nx, g.nz, g.halfWidth, g.color));
   }
 
   /* ---------- goals ---------- */
@@ -400,6 +483,8 @@
       cyl(0.18, 0.18, 6, 0xffffff, cx + Math.cos(a) * 20, t.top + 3, cz + Math.sin(a) * 20, 6);
       box(2.8, 1.6, 0.1, i % 2 ? 0xff3b4e : 0x3a7bff, cx + Math.cos(a) * 20 + 1.4, t.top + 5.2, cz + Math.sin(a) * 20);
     }
+    const gate = t.jumpGate, phi = gate.phi, r = gate.radius;
+    jumpGate(cx + r * Math.cos(phi), cz + r * Math.sin(phi), t.pitch * 1.5, Math.cos(phi), Math.sin(phi), (t.rOut - t.rIn) / 2, 0x35e0ff);
   }
 
   /* ---------- boost & bumper park: mushrooms, tunnels ---------- */
@@ -460,12 +545,16 @@
       }
     }, 1);
     // sync repeat so one tile spans the pad length
-    [[0, 46, 0], [0, 80, 0], [-25, 95, PI / 2], [25, 95, -PI / 2], [-90, 46, PI], [102, -104, 0], [85, 18, 0], [-30, -22, PI / 2], [30, 22, -PI / 2]].forEach(p => {
+    const coaster = M.coaster;
+    const low = coaster.point(3 * PI / 2), high = coaster.point(PI / 2);
+    [[0, 46, 0], [0, 80, 0], [-25, 95, PI / 2], [25, 95, -PI / 2], [-90, 46, PI], [102, -104, 0], [85, 18, 0], [-30, -22, PI / 2], [30, 22, -PI / 2],
+      [low.x, low.z, PI / 2, low.y], [high.x, high.z, -PI / 2, high.y]].forEach(p => {
       const yaw = p[2];
-      const g = new T.Group(); g.position.set(p[0], 0.09, p[1]); g.rotation.y = yaw;
+      const y0 = p[3] || 0;
+      const g = new T.Group(); g.position.set(p[0], y0 + 0.09, p[1]); g.rotation.y = yaw;
       const m = new T.Mesh(new T.PlaneGeometry(8, 10), new T.MeshBasicMaterial({ map: M.padTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       m.rotation.x = -PI / 2; g.add(m); S.add(g);
-      M.pads.push({ x: p[0], z: p[1], y0: 0, c: Math.cos(yaw), s: Math.sin(yaw), hw: 4, hl: 5 });
+      M.pads.push({ x: p[0], z: p[1], y0, c: Math.cos(yaw), s: Math.sin(yaw), hw: 4, hl: 5 });
     });
   }
 
@@ -488,20 +577,24 @@
       const h = phi / (2 * PI) * t.pitch;
       add(t.x + 17 * Math.cos(phi), h + 3, t.z + 17 * Math.sin(phi), -Math.sin(phi), Math.cos(phi), 5.2, [0xff7a2f, 0x35e0ff, 0xffd23f][i]);
     });
+    const coasterRing = M.coaster.point(0);
+    add(coasterRing.x, coasterRing.y + 3, coasterRing.z, 0, 1, 7, 0xffd23f);
     // mystery box spots (x, y, z)
     M.boxSpots = [
       [-30, 1.8, 25], [30, 1.8, -25], [30, 1.8, 25], [-30, 1.8, -25], [0, 1.8, -52], [62, 1.8, -42], [-60, 1.8, -50],
       [-48, 1.8, 50], [42, 1.8, 72], [-40, 1.8, 78], [0, 1.8, 112], [100, 1.8, 0], [-108, 1.8, -5], [70, 1.8, -16],
-      [-90, 13.8, -29], [0, 9.8, -75], [0, 15.8, -45], [60, 21.8, 5], [85, 2, 50]
+      [-90, 13.8, -29], [0, 9.8, -75], [0, 15.8, -45], [60, 21.8, 5], [85, 2, 50],
+      [M.coaster.cx, M.coaster.point(PI / 2).y + 1.8, M.coaster.cz + M.coaster.rz],
+      [M.coaster.cx, M.coaster.point(3 * PI / 2).y + 1.8, M.coaster.cz - M.coaster.rz]
     ];
   }
 
   /* ---------- decoration: trees, clouds ---------- */
   function buildDecor() {
     const pts = [];
-    for (let a = -114; a <= 114; a += 7) {
+    for (let a = -173; a <= 173; a += 8) {
       const j = () => (Math.random() - 0.5) * 3;
-      pts.push([a + j(), -114.5 + j()], [a + j(), 114.5 + j()], [-114.5 + j(), a + j()], [114.5 + j(), a + j()]);
+      pts.push([a + j(), -174.5 + j()], [a + j(), 174.5 + j()], [-174.5 + j(), a + j()], [174.5 + j(), a + j()]);
     }
     const n = pts.length;
     const trunk = new T.InstancedMesh(new T.CylinderGeometry(0.5, 0.7, 3, 6), mat(0x8a5a2b), n);

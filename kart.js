@@ -213,7 +213,7 @@
       // suspension spring (visual)
       this.suspV += (-140 * k.susp - 9 * this.suspV) * dt; k.susp += this.suspV * dt;
       this.shake = Math.max(0, this.shake - dt * 2.5);
-      if (k.y < -30 || Math.abs(k.x) > 125 || Math.abs(k.z) > 125) { this.respawn(); G.UI.toast('Back to the plaza!'); }
+      if (k.y < -30 || Math.abs(k.x) > M.BOUND + 5 || Math.abs(k.z) > M.BOUND + 5) { this.respawn(); G.UI.toast('Back to the plaza!'); }
       A.engine(Math.min(1, Math.abs(k.speed) / BOOSTV), k.boost, true);
     }
 
@@ -365,6 +365,26 @@
       G.FX.burst(k.x, k.y + 1, k.z, 6, 0xffe14d, 8, 0.4, 0.4, 10);
     }
 
+    applyBump(m) {
+      const apply = (kart, dp, dv) => {
+        if (!kart) return;
+        kart.x += dp[0]; kart.z += dp[1];
+        kart.vx += dv[0]; kart.vz += dv[1];
+        if (m.lift > 0) kart.vy = Math.max(kart.vy, m.lift);
+        if (!kart.isLocal) {
+          kart.t.x += dp[0]; kart.t.z += dp[1];
+          kart.t.vx += dv[0]; kart.t.vz += dv[1];
+          if (m.lift > 0) kart.t.vy = Math.max(kart.t.vy, m.lift);
+        }
+      };
+      apply(G.players.get(m.a), m.pa, m.va);
+      apply(G.players.get(m.b), m.pb, m.vb);
+      if (this.k.pid === m.b) {
+        this.vx += m.vb[0]; this.vz += m.vb[1];
+        if (m.lift > 0) { this.vy = Math.max(this.vy, m.lift); this.lock = 0.08; this.grounded = false; }
+      }
+    }
+
     /* -------- kart <-> kart bumper collisions (zero damage) -------- */
     collideKarts() {
       const me = this.k;
@@ -374,33 +394,44 @@
         const rr_ = 1.55 * (me.scale + o.scale), d2 = dx * dx + dz * dz;
         if (d2 >= rr_ * rr_ || Math.abs(dy) > 2.4 || d2 < 1e-6) continue;
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, pen = rr_ - d;
-        me.x += nx * pen * 0.5; me.z += nz * pen * 0.5;
         const mm = me.scale * me.scale * me.scale, mo = o.scale * o.scale * o.scale;
+        const invMe = 1 / mm, invOther = 1 / mo, invTotal = invMe + invOther;
+        const correction = pen / invTotal;
         const rel = (this.vx - o.vx) * nx + (this.vz - o.vz) * nz;
-        if (rel < 0) {
-          const myClose = -(this.vx * nx + this.vz * nz), theirClose = o.vx * nx + o.vz * nz;
-          const j = -rel * 2.1 * mo / (mm + mo);
-          this.vx += nx * j; this.vz += nz * j;
-          const kb = 7 * mo / (mm + mo) + 3;
-          this.vx += nx * kb; this.vz += nz * kb;
-          this.vy = Math.max(this.vy, 5 + 3 * mo / (mm + mo)); this.lock = 0.1; this.grounded = false;
-          // who rammed? (closing speed along the contact normal)
-          if (this.bonkCd <= 0) {
-            this.bonkCd = 0.3;
-            const mx = (me.x + o.x) / 2, mz = (me.z + o.z) / 2, my = Math.max(me.y, o.y) + 1.6;
-            G.FX.sparks(mx, my, mz);
-            G.FX.popText('BONK!', mx, my + 1.2, mz, '#ffe14d');
-            const dist = Math.hypot(me.x - o.x, me.z - o.z);
-            G.Audio.bonk(1);
-            this.shake = Math.max(this.shake, 0.5);
-          }
-          // crown steal: I rammed the crown wearer
-          if (G.Crown.holder === o.pid && this.stealCd <= 0 && myClose > theirClose && -rel > 3) {
-            this.stealCd = 1.2;
-            G.emit({ t: 'steal', from: o.pid });
+        if (me.pid < o.pid) {
+          const pa = [nx * correction * invMe, nz * correction * invMe];
+          const pb = [-nx * correction * invOther, -nz * correction * invOther];
+          me.x += pa[0]; me.z += pa[1];
+          o.x += pb[0]; o.z += pb[1]; o.t.x += pb[0]; o.t.z += pb[1];
+          if (rel < 0) {
+            const myClose = -(this.vx * nx + this.vz * nz), theirClose = o.vx * nx + o.vz * nz;
+            const j = -(1 + 0.65) * rel / invTotal;
+            const va = [nx * j * invMe, nz * j * invMe], vb = [-nx * j * invOther, -nz * j * invOther];
+            this.vx += va[0]; this.vz += va[1]; o.vx += vb[0]; o.vz += vb[1];
+            o.t.vx += vb[0]; o.t.vz += vb[1];
+            const lift = -rel > 5 ? Math.min(4, -rel * 0.08) : 0;
+            if (lift > 0) {
+              this.vy = Math.max(this.vy, lift); this.lock = 0.08; this.grounded = false;
+              o.vy = Math.max(o.vy, lift); o.t.vy = Math.max(o.t.vy, lift);
+            }
+            G.emit({ t: 'bump', a: me.pid, b: o.pid, pa, pb, va, vb, lift });
+            if (this.bonkCd <= 0) {
+              this.bonkCd = 0.3;
+              const mx = (me.x + o.x) / 2, mz = (me.z + o.z) / 2, my = Math.max(me.y, o.y) + 1.6;
+              G.FX.sparks(mx, my, mz);
+              G.FX.popText('BONK!', mx, my + 1.2, mz, '#ffe14d');
+              G.Audio.bonk(1);
+              this.shake = Math.max(this.shake, 0.5);
+            }
+            if (G.Crown.holder === o.pid && this.stealCd <= 0 && myClose > theirClose && -rel > 3) {
+              this.stealCd = 1.2;
+              G.emit({ t: 'steal', from: o.pid });
+            }
           }
         }
       }
+      me.vx = this.vx; me.vy = this.vy; me.vz = this.vz;
+      me.speed = this.vx * Math.sin(me.yaw) + this.vz * Math.cos(me.yaw);
     }
 
     /* -------- giant ball -------- */

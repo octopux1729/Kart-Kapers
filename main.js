@@ -11,7 +11,7 @@
   const COLORS = ['#ff3b4e', '#2f7bff', '#2fd16a', '#ffc61a', '#b15cff'];
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
-  G.players = new Map(); G.score = [0, 0]; G.me = null; G.Local = null; G.running = false;
+  G.players = new Map(); G.me = null; G.Local = null; G.running = false;
 
   /* ======================= RENDERER / SCENE ======================= */
   const renderer = new T.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
@@ -49,10 +49,9 @@
   };
   G.UI.setToy(null);
 
-  function scoreHUD() { $('scRed').textContent = G.score[0]; $('scBlue').textContent = G.score[1]; }
   function crownHUD() {
     const h = G.Crown.holder, k = G.players.get(h);
-    $('crownInfo').textContent = h === -1 ? '👑 Crown is free — grab it!' : '👑 ' + (k ? k.name : 'Someone') + (h === G.Net.myPid ? ' (you) wear the crown!' : ' wears the crown — ram them!');
+    $('crownInfo').textContent = h === -1 ? '👑 Crown is free — explore the Spiral Tower!' : '👑 ' + (k ? k.name : 'Someone') + (h === G.Net.myPid ? ' (you) wear the crown!' : ' wears the crown!');
   }
   function playersHUD() {
     const el = $('plist'); let html = '<div class="h">PLAYERS ' + Net.roster.size + '/5' + (Net.roster.size >= 5 ? ' · ROOM FULL' : '') + '</div>';
@@ -107,9 +106,42 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
     function fallback() { const t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove(); done(); }
   };
-  $('btnMute').onclick = () => { G.Audio.init(); $('btnMute').textContent = G.Audio.toggleMute() ? '🔇' : '🔊'; };
-  $('btnTouch').onclick = () => document.body.classList.toggle('touch');
-  $('btnReset').onclick = () => { edge.reset = true; };
+  const roomMenuBtn = $('roomMenuBtn'), roomMenu = $('roomMenu');
+  const settingsMenuBtn = $('settingsMenuBtn'), settingsMenu = $('settingsMenu');
+  function setMenu(btn, panel, open) {
+    panel.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+  }
+  function closeMenus() {
+    setMenu(roomMenuBtn, roomMenu, false);
+    setMenu(settingsMenuBtn, settingsMenu, false);
+  }
+  roomMenuBtn.onclick = () => {
+    const open = !roomMenu.classList.contains('open');
+    closeMenus();
+    setMenu(roomMenuBtn, roomMenu, open);
+  };
+  settingsMenuBtn.onclick = () => {
+    const open = !settingsMenu.classList.contains('open');
+    closeMenus();
+    setMenu(settingsMenuBtn, settingsMenu, open);
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest('#hudTL, #hudTR')) closeMenus();
+  });
+  $('btnMute').onclick = () => {
+    G.Audio.init();
+    const muted = G.Audio.toggleMute();
+    $('btnMute').querySelector('.action-icon').textContent = muted ? '🔇' : '🔊';
+    $('btnMute').lastElementChild.textContent = muted ? 'Sound off' : 'Sound on';
+    closeMenus();
+  };
+  $('btnTouch').onclick = () => {
+    document.body.classList.toggle('touch');
+    $('btnTouch').lastElementChild.textContent = document.body.classList.contains('touch') ? 'Touch controls on' : 'Touch controls off';
+    closeMenus();
+  };
+  $('btnReset').onclick = () => { edge.reset = true; closeMenus(); };
   $('btnLeave').onclick = () => { Net.leave(); location.reload(); };
   $('homeBtn').onclick = () => location.reload();
   window.addEventListener('beforeunload', () => Net.leave());
@@ -117,7 +149,7 @@
 
   /* ======================= INPUT ======================= */
   const keys = {}, edge = { hop: false, toy: false, honk: false, reset: false, emote: -1 };
-  const touch = { joyX: 0, joyY: 0, gas: false, brake: false, boost: false, hop: false };
+  const touch = { joyX: 0, joyY: 0, boost: false, hop: false };
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     G.Audio.resume();
@@ -126,6 +158,7 @@
       else if (e.code === 'KeyE') edge.toy = true;
       else if (e.code === 'KeyH') edge.honk = true;
       else if (e.code === 'KeyR') edge.reset = true;
+      else if (e.code === 'Escape') closeMenus();
       else if (/^Digit[1-4]$/.test(e.code)) edge.emote = parseInt(e.code.slice(5), 10) - 1;
     }
     keys[e.code] = true;
@@ -143,7 +176,9 @@
     let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy);
     if (d > max) { dx *= max / d; dy *= max / d; }
     knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-    const x = dx / max; touch.joyX = Math.abs(x) < 0.08 ? 0 : Math.sign(x) * Math.pow(Math.abs(x), 1.2); touch.joyY = dy / max;
+    const x = dx / max, y = dy / max;
+    touch.joyX = Math.abs(x) < 0.08 ? 0 : Math.sign(x) * Math.pow(Math.abs(x), 1.2);
+    touch.joyY = Math.abs(y) < 0.12 ? 0 : Math.sign(y) * (Math.abs(y) - 0.12) / 0.88;
   }
   joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
   joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
@@ -154,7 +189,7 @@
     const act = b.dataset.act;
     const set = (on) => {
       b.classList.toggle('on', on);
-      if (act === 'gas') touch.gas = on; else if (act === 'brake') touch.brake = on; else if (act === 'boost') touch.boost = on;
+      if (act === 'boost') touch.boost = on;
       else if (act === 'hop') { touch.hop = on; if (on) edge.hop = true; }
       else if (act === 'toy' && on) edge.toy = true; else if (act === 'horn' && on) edge.honk = true;
     };
@@ -163,13 +198,16 @@
   });
 
   function getInput() {
-    const th = (keys.KeyW || keys.ArrowUp || touch.gas) ? 1 : 0, br = (keys.KeyS || keys.ArrowDown || touch.brake) ? 1 : 0;
+    const keyThrottle = keys.KeyW || keys.ArrowUp, keyBrake = keys.KeyS || keys.ArrowDown;
+    const keyboardDrive = keyThrottle || keyBrake;
+    const th = keyboardDrive ? (keyThrottle ? 1 : 0) : Math.max(0, -touch.joyY);
+    const br = keyboardDrive ? (keyBrake ? 1 : 0) : Math.max(0, touch.joyY);
     let st = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
     if (Math.abs(touch.joyX) > 0.001) st = touch.joyX;
     const inp = {
       throttle: th, brake: br, steer: st,
       boost: !!(keys.ShiftLeft || keys.ShiftRight || touch.boost), hop: !!(keys.Space || touch.hop),
-      flip: clamp(th - br - touch.joyY, -1, 1),
+      flip: clamp(th - br, -1, 1),
       hopPressed: edge.hop, toyPressed: edge.toy, honkPressed: edge.honk, resetPressed: edge.reset, emote: edge.emote
     };
     edge.hop = edge.toy = edge.honk = edge.reset = false; edge.emote = -1;
@@ -203,6 +241,14 @@
     Net.toAll({ t: 'c', h: -1, x: r1(k.x), y: r1(y), z: r1(k.z) });
   }
 
+  function validBump(m, pid) {
+    const validVec = (v, limit) => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) <= limit);
+    return m.a === pid && Number.isInteger(m.a) && Number.isInteger(m.b) && m.a < m.b &&
+      Net.roster.has(m.a) && Net.roster.has(m.b) &&
+      validVec(m.pa, 10) && validVec(m.pb, 10) && validVec(m.va, 300) && validVec(m.vb, 300) &&
+      Number.isFinite(m.lift) && m.lift >= 0 && m.lift <= 4;
+  }
+
   function hostHandle(pid, m) {
     switch (m.t) {
       case 's': {
@@ -214,6 +260,9 @@
       case 'grab': if (G.Crown.holder === -1) hostSetHolder(pid); break;
       case 'steal':
         if (G.Crown.holder === m.from && m.from !== pid && performance.now() - lastSteal > 900 && G.players.has(pid)) hostSetHolder(pid);
+        break;
+      case 'bump':
+        if (validBump(m, pid)) Net.toAll(m, pid);
         break;
       case 'box':
         if (G.Boxes.hostTake(m.id)) {
@@ -237,10 +286,9 @@
         G.Ball.applyState(m.b);
         G.Crown.setState(m.c[0], m.c[1], m.c[2], m.c[3]);
         G.Boxes.setBits(m.bx);
-        if (m.sc[0] !== G.score[0] || m.sc[1] !== G.score[1]) { G.score = m.sc; scoreHUD(); }
         break;
       case 'c': G.Crown.setState(m.h, m.x || 0, m.y || 0, m.z || 0); break;
-      case 'goal': G.score = m.sc; scoreHUD(); celebrate(m.team); break;
+      case 'bump': G.Local && G.Local.applyBump(m); break;
       case 'toy': G.Local && G.Local.giveToy(m.type); break;
       case 'wave': G.Toys.onWave(m.pid, m.x, m.y, m.z); break;
     }
@@ -254,17 +302,6 @@
     else if (next === -1 && prev !== -1) G.UI.toast('👑 The crown dropped!');
     playersHUD(); crownHUD();
   };
-
-  G.onGoalScored = team => {   // host only
-    G.score[team]++;
-    Net.toAll({ t: 'goal', team, sc: G.score });
-    scoreHUD(); celebrate(team);
-  };
-  function celebrate(team) {
-    const x = team === 0 ? 64 : -64;
-    G.FX.confetti(x, 4, 0); G.FX.confetti(0, 6, 0); G.Audio.chime();
-    G.UI.banner('GOAL! ' + (team === 0 ? 'RED' : 'BLUE') + ' SCORES!', team === 0 ? 'red' : 'blue');
-  }
 
   Net.cb.onRoster = () => { if (G.running) syncRoster(); };
   Net.cb.onPlayerJoined = pid => { const p = Net.roster.get(pid); if (p) G.UI.toast('🎉 ' + p.name + ' joined!'); };
@@ -283,9 +320,11 @@
     history.replaceState(null, '', '#' + Net.room);
     syncRoster();
     G.me = G.players.get(Net.myPid);
+    $('playerName').textContent = G.me.name;
+    $('btnTouch').lastElementChild.textContent = document.body.classList.contains('touch') ? 'Touch controls on' : 'Touch controls off';
     G.Local = new G.Drive(G.me);
     G.Ball.reset();
-    G.running = true; scoreHUD();
+    G.running = true;
     G.UI.toast(Net.isHost ? 'Room ' + Net.room + ' is live — share the code!' : 'Joined room ' + Net.room);
     G.UI.banner(Net.isHost ? 'ROOM ' + Net.room : 'LET\'S GO!', 'sm');
   }
@@ -306,7 +345,7 @@
     const dx = k.x - Math.sin(cam.h) * dist, dz = k.z - Math.cos(cam.h) * dist, dy = k.y + hgt;
     const f = 1 - Math.exp(-9 * dt);
     cam.x += (dx - cam.x) * f; cam.y += (dy - cam.y) * f; cam.z += (dz - cam.z) * f;
-    const B = 117, sh = L.shake * 0.5;
+    const B = G.Map.BOUND - 3, sh = L.shake * 0.5;
     camera.position.set(clamp(cam.x, -B, B) + (Math.random() - 0.5) * sh, Math.max(cam.y, 1.3) + (Math.random() - 0.5) * sh, clamp(cam.z, -B, B) + (Math.random() - 0.5) * sh);
     camera.lookAt(k.x + Math.sin(cam.h) * 4, k.y + 1.8 * k.scale, k.z + Math.cos(cam.h) * 4);
     const tf = 68 + clamp(sp / 58, 0, 1) * 10 + (k.boost ? 13 : 0);
@@ -316,13 +355,21 @@
 
   /* ======================= MINIMAP ======================= */
   const mm = $('minimap'), mctx = mm.getContext('2d'), MS = 280;
-  const sx = v => (v + 125) / 250 * MS, sl = v => v / 250 * MS;
+  const MAP_BOUND = G.Map.BOUND;
+  const sx = v => (v + MAP_BOUND) / (MAP_BOUND * 2) * MS, sl = v => v / (MAP_BOUND * 2) * MS;
   const mmBase = document.createElement('canvas'); mmBase.width = mmBase.height = MS;
   (function () {
     const g = mmBase.getContext('2d');
     g.fillStyle = '#5cc860'; g.fillRect(0, 0, MS, MS);
     const R = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(sx(x0), sx(z0), sl(x1 - x0), sl(z1 - z0)); };
     const C = (x, z, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(sx(x), sx(z), sl(r), 0, PI * 2); g.fill(); };
+    const coaster = G.Map.coaster;
+    g.beginPath();
+    coaster.samples.forEach((p, i) => i ? g.lineTo(sx(p.x), sx(p.z)) : g.moveTo(sx(p.x), sx(p.z)));
+    g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#4058a8'; g.lineWidth = 7; g.stroke();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.stroke();
+    g.beginPath(); g.moveTo(sx(coaster.cx - coaster.rx), sx(18)); g.lineTo(sx(coaster.cx - coaster.rx), sx(0));
+    g.strokeStyle = '#35e0ff'; g.lineWidth = 3; g.stroke();
     R(-50, 42, 50, 118, '#b690f5'); R(-60, -35, 60, 35, '#3fae4a');
     g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(sx(-60), sx(-35), sl(120), sl(70));
     g.beginPath(); g.moveTo(sx(0), sx(-35)); g.lineTo(sx(0), sx(35)); g.stroke(); g.beginPath(); g.arc(sx(0), sx(0), sl(9), 0, PI * 2); g.stroke();
@@ -375,7 +422,7 @@
       if (Net.isHost && worldAcc >= 0.05) {       // 20 Hz world
         worldAcc = 0;
         const b = G.Ball, c = G.Crown;
-        Net.toAll({ t: 'w', b: [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r1(b.vel.x), r1(b.vel.y), r1(b.vel.z)], c: [c.holder, r1(c.pos.x), r1(c.pos.y), r1(c.pos.z)], bx: G.Boxes.bits(), sc: G.score });
+        Net.toAll({ t: 'w', b: [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r1(b.vel.x), r1(b.vel.y), r1(b.vel.z)], c: [c.holder, r1(c.pos.x), r1(c.pos.y), r1(c.pos.z)], bx: G.Boxes.bits() });
       }
     }
     // visuals

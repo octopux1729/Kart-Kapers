@@ -36,7 +36,7 @@
     <div id="homeMsg"></div>
     <div class="keys">
       <b>W A S D</b>/<b>Arrows</b> drive · <b>Shift</b> nitro · <b>Space</b> hop/drift · <b>E</b> use toy · <b>H</b> horn · <b>R</b> reset<br>
-      In the air: steer to spin, <b>W</b>/<b>S</b> to flip · Phones &amp; tablets get touch controls automatically
+      In the air: steer to spin, <b>W</b>/<b>S</b> to flip · On phones, the joystick steers and drives forward/reverse
     </div>
   </div>
 </div>
@@ -44,31 +44,35 @@
 <!-- ========== HUD ========== -->
 <div id="hud" class="hidden">
   <div id="hudTL">
-    <div class="panel room">
-      <div><small>ROOM CODE</small><div class="code" id="roomCode">----</div></div>
-      <button class="mini" id="copyBtn">Copy</button>
+    <button class="ib menu-trigger" id="roomMenuBtn" title="Room and players" aria-label="Room and players" aria-expanded="false" aria-controls="roomMenu">☰</button>
+    <div class="menu-popover panel" id="roomMenu" role="dialog" aria-label="Room and players">
+      <div class="panel room">
+        <div><small>ROOM CODE</small><div class="code" id="roomCode">----</div></div>
+        <button class="mini" id="copyBtn">Copy</button>
+      </div>
+      <div class="panel" id="plist"></div>
     </div>
-    <div class="panel" id="plist"></div>
   </div>
 
   <div id="hudTop">
-    <div class="panel score"><span class="r" id="scRed">0</span><small>RED ⚽ BLUE</small><span class="b" id="scBlue">0</span></div>
     <div class="panel" id="crownInfo">👑 Crown is waiting on top of the Spiral Tower</div>
   </div>
 
   <div id="hudTR">
     <canvas id="minimap" class="panel" width="280" height="280"></canvas>
-    <div class="ibtns">
-      <button class="ib" id="btnReset" title="Reset kart (R)">🔄</button>
-      <button class="ib" id="btnMute" title="Mute">🔊</button>
-      <button class="ib" id="btnTouch" title="Toggle touch controls">📱</button>
-      <button class="ib" id="btnLeave" title="Leave room">🚪</button>
+    <button class="ib menu-trigger settings-trigger" id="settingsMenuBtn" title="Settings" aria-label="Settings" aria-expanded="false" aria-controls="settingsMenu">⚙️</button>
+    <div class="menu-popover panel settings-popover" id="settingsMenu" role="dialog" aria-label="Settings">
+      <button class="setting-action" id="btnReset" title="Reset kart (R)"><span class="action-icon">🔄</span><span>Reset kart</span></button>
+      <button class="setting-action" id="btnMute" title="Mute"><span class="action-icon">🔊</span><span>Sound on</span></button>
+      <button class="setting-action" id="btnTouch" title="Toggle touch controls"><span class="action-icon">📱</span><span>Touch controls on</span></button>
+      <button class="setting-action danger" id="btnLeave" title="Leave room"><span class="action-icon">🚪</span><span>Leave room</span></button>
     </div>
   </div>
 
   <div id="hudBottom">
     <div class="panel gauge">
-      <div class="top"><div id="speed">0<small>km/h</small></div><div id="pts">⭐ 0</div></div>
+      <div class="top"><div id="playerName"></div><div id="speed">0<small>km/h</small></div></div>
+      <div id="pts">⭐ 0</div>
       <div class="bar"><div id="nitroFill"></div></div>
     </div>
     <div class="panel" id="toySlot"></div>
@@ -81,9 +85,7 @@
 
 <!-- ========== TOUCH CONTROLS ========== -->
 <div id="touch">
-  <div id="joy"><div id="joyKnob"></div></div>
-  <div class="tbtn" id="bGas" data-act="gas"><div><span>⛽</span>GAS</div></div>
-  <div class="tbtn" id="bBrake" data-act="brake"><div><span>🛑</span>BRAKE</div></div>
+  <div id="joy" role="application" aria-label="Steer and drive: push up to accelerate, down to reverse, left or right to steer"><div id="joyKnob"></div></div>
   <div class="tbtn" id="bBoost" data-act="boost"><div><span>🔥</span>BOOST</div></div>
   <div class="tbtn" id="bHop" data-act="hop"><div><span>⤴️</span>HOP</div></div>
   <div class="tbtn" id="bToy" data-act="toy"><div><span>🎁</span>TOY</div></div>
