@@ -177,7 +177,7 @@
       this.grounded = true; this.n = { x: 0, y: 1, z: 0 };
       this.nitro = 100; this.nitroDelay = 0; this.padT = 0; this.driftBoost = 0;
       this.drifting = false; this.driftDir = 1; this.driftT = 0;
-      this.airT = 0; this.spinAcc = 0; this.flipAcc = 0; this.lock = 0; this.suspV = 0; this.hopCd = 0;
+      this.airT = 0; this.spinAcc = 0; this.flipAcc = 0; this.diveT = 0; this.lock = 0; this.suspV = 0; this.hopCd = 0;
       this.toy = null; this.megaT = 0; this.honkCd = 0; this.score = 0; this.shake = 0;
       this.bonkCd = 0; this.ballCd = 0; this.crownCd = 0; this.stealCd = 0; this.boxCd = 0; this.groundH = 0;
       this._p = { x: 0, z: 0 };
@@ -188,6 +188,7 @@
       const k = this.k, s = G.Map.spawn(k.pid);
       k.x = s.x; k.y = 0; k.z = s.z; k.yaw = s.yaw; k.pitch = k.roll = k.flip = 0; k.steer = 0; k.susp = 0;
       this.vx = this.vy = this.vz = 0; this.grounded = true; this.drifting = false; this.airT = 0; this.lock = 0;
+      this.diveT = 0;
       this.n.x = 0; this.n.y = 1; this.n.z = 0; this.padT = 0; this.driftBoost = 0;
       G.Map.rings.forEach(r => (r.ps = null));
     }
@@ -198,6 +199,7 @@
       if (inp.honkPressed) this.honk();
       if (inp.emote >= 0) this.emote(inp.emote);
       if (inp.toyPressed) this.useToy();
+      if (inp.divePressed && !this.grounded) this.diveT = 0.55;
       this.honkCd -= dt; this.bonkCd -= dt; this.ballCd -= dt; this.crownCd -= dt; this.stealCd -= dt; this.boxCd -= dt;
       if (this.megaT > 0) { this.megaT -= dt; if (this.megaT <= 0) G.UI.toast('Mega Kart wore off'); }
 
@@ -235,7 +237,10 @@
       k.steer += (inp.steer - k.steer) * Math.min(1, dt * 12);
 
       let vx = this.vx, vy = this.vy, vz = this.vz;
-      if (this.hopP && this.grounded && this.hopCd <= 0) { vy = Math.max(vy, 0) + 10.5; this.lock = 0.12; this.grounded = false; this.hopCd = 0.3; A.hop(); }
+      if (this.hopP && this.grounded && this.hopCd <= 0) {
+        vy = Math.max(vy, 0) + 10.5; this.lock = 0.12; this.grounded = false; this.hopCd = 0.3; A.hop();
+        if (inp.divePressed) this.diveT = 0.55;
+      }
 
       if (this.grounded) {
         const nn = this.n;
@@ -274,7 +279,12 @@
         vy -= GRAV * dt; this.airT += dt;
         const sp = inp.steer * 6.6 * dt;
         k.yaw -= sp; this.spinAcc -= sp;
-        if (this.airT > 0.2) { const fl = inp.flip * 6.0 * dt; k.flip += fl; this.flipAcc += fl; }
+        if (this.diveT > 0) {
+          this.diveT = Math.max(0, this.diveT - dt);
+          const progress = 1 - this.diveT / 0.55;
+          k.flip = Math.sin(progress * PI) * 1.2;
+          if (progress < 0.5) vy -= 10 * dt;
+        } else if (this.airT > 0.2) { const fl = inp.flip * 6.0 * dt; k.flip += fl; this.flipAcc += fl; }
         const d = Math.exp(-0.05 * dt); vx *= d; vz *= d;
         const vh = Math.sqrt(vx * vx + vz * vz);
         k.pitch += (-Math.atan2(vy, Math.max(vh, 6)) * 0.5 - k.pitch) * Math.min(1, dt * 4);
@@ -341,15 +351,13 @@
         if (Math.abs(fl) >= 5.2) { G.UI.banner(fl > 0 ? 'FRONT FLIP!' : 'BACK FLIP!', 'cyan'); pts += 500; }
         if (aT >= 1.1) { G.UI.banner('BIG AIR!', ''); pts += Math.round(aT * 150); }
         if (pts) { this.score += pts; A.chime && A.ring(); }
-        const f = wrapA(k.flip);
-        if (Math.abs(f) > 1.1) { this.vx *= 0.4; this.vz *= 0.4; A.bonk(0.8); G.UI.banner('WIPEOUT!', 'red sm'); }
-        k.flip = f;
+        k.flip = wrapA(k.flip);
         if (impact > 6) {
           A.thud(impact / 32); this.suspV = -Math.min(impact, 34) * 0.4; this.shake = Math.min(1, impact / 40);
           G.FX.burst(k.x, k.y + 0.3, k.z, 12, 0xf3ecd8, 7, 0.6, 0.9, -2);
         }
       }
-      this.airT = 0; this.spinAcc = 0; this.flipAcc = 0;
+      this.airT = 0; this.spinAcc = 0; this.flipAcc = 0; this.diveT = 0;
     }
 
     endDrift(silent) {

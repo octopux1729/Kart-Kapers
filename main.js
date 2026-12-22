@@ -148,8 +148,9 @@
   if (isTouch) document.body.classList.add('touch');
 
   /* ======================= INPUT ======================= */
-  const keys = {}, edge = { hop: false, toy: false, honk: false, reset: false, emote: -1 };
+  const keys = {}, edge = { hop: false, dive: false, toy: false, honk: false, reset: false, emote: -1 };
   const touch = { joyX: 0, joyY: 0, boost: false, hop: false };
+  let lastHopTap = 0;
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     G.Audio.resume();
@@ -190,7 +191,14 @@
     const set = (on) => {
       b.classList.toggle('on', on);
       if (act === 'boost') touch.boost = on;
-      else if (act === 'hop') { touch.hop = on; if (on) edge.hop = true; }
+      else if (act === 'hop') {
+        touch.hop = false;
+        if (on) {
+          const now = performance.now();
+          if (lastHopTap && now - lastHopTap < 320) { edge.hop = true; edge.dive = true; lastHopTap = 0; }
+          else { edge.hop = true; lastHopTap = now; }
+        }
+      }
       else if (act === 'toy' && on) edge.toy = true; else if (act === 'horn' && on) edge.honk = true;
     };
     b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); set(true); e.preventDefault(); G.Audio.resume(); });
@@ -202,15 +210,16 @@
     const keyboardDrive = keyThrottle || keyBrake;
     const th = keyboardDrive ? (keyThrottle ? 1 : 0) : Math.max(0, -touch.joyY);
     const br = keyboardDrive ? (keyBrake ? 1 : 0) : Math.max(0, touch.joyY);
+    const keyboardFlip = clamp((keyThrottle ? 1 : 0) - (keyBrake ? 1 : 0), -1, 1);
     let st = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0);
     if (Math.abs(touch.joyX) > 0.001) st = touch.joyX;
     const inp = {
       throttle: th, brake: br, steer: st,
       boost: !!(keys.ShiftLeft || keys.ShiftRight || touch.boost), hop: !!(keys.Space || touch.hop),
-      flip: clamp(th - br, -1, 1),
-      hopPressed: edge.hop, toyPressed: edge.toy, honkPressed: edge.honk, resetPressed: edge.reset, emote: edge.emote
+      flip: keyboardFlip,
+      hopPressed: edge.hop, divePressed: edge.dive, toyPressed: edge.toy, honkPressed: edge.honk, resetPressed: edge.reset, emote: edge.emote
     };
-    edge.hop = edge.toy = edge.honk = edge.reset = false; edge.emote = -1;
+    edge.hop = edge.dive = edge.toy = edge.honk = edge.reset = false; edge.emote = -1;
     return inp;
   }
 
@@ -370,6 +379,9 @@
     g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.stroke();
     g.beginPath(); g.moveTo(sx(coaster.cx - coaster.rx), sx(18)); g.lineTo(sx(coaster.cx - coaster.rx), sx(0));
     g.strokeStyle = '#35e0ff'; g.lineWidth = 3; g.stroke();
+    g.beginPath(); g.moveTo(sx(-145), sx(-64)); g.lineTo(sx(-145), sx(56));
+    g.strokeStyle = '#ff7a2f'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 1.5; g.stroke();
     R(-50, 42, 50, 118, '#b690f5'); R(-60, -35, 60, 35, '#3fae4a');
     g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(sx(-60), sx(-35), sl(120), sl(70));
     g.beginPath(); g.moveTo(sx(0), sx(-35)); g.lineTo(sx(0), sx(35)); g.stroke(); g.beginPath(); g.arc(sx(0), sx(0), sl(9), 0, PI * 2); g.stroke();

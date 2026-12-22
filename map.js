@@ -12,7 +12,6 @@
 
   M.crownSpawn = new T.Vector3(85, 32.6, -80);
   M.tower = { x: 85, z: -80, rIn: 12, rOut: 22, pitch: 10, turns: 3, top: 30 };
-  M.tower.jumpGate = { phi: 3 * PI, radius: 17 };
   M.goal = { x: 60, hw: 11, h: 9, d: 8 };
   const coaster = (M.coaster = {
     cx: 134, cz: 0, rx: 28, rz: 42, width: 13, steps: 128, samples: [], gates: [],
@@ -61,7 +60,7 @@
       if (v <= y + STEP) {
         if (!s.solid && rising && v > y + 0.05) continue;
         if (v > h) h = v;
-      } else if (s.solid) blocked = true;
+      } else if (s.solid && s.blockAbove !== false) blocked = true;
     }
     Q.h = h; Q.blocked = blocked;
     return Q;
@@ -171,6 +170,7 @@
     const rot = o.rot || 0, c = Math.cos(rot), s = Math.sin(rot);
     M.surfaces.push({
       solid: o.solid !== false,
+      blockAbove: o.blockAbove === true,
       h(x, z) {
         const dx = x - o.cx, dz = z - o.cz;
         const lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -284,6 +284,7 @@
     buildSkyBridge();
     buildPipes();
     buildCoaster();
+    buildCanyonStuntTrack();
     buildTower();
     buildPark();
     buildPlatforms();
@@ -299,6 +300,7 @@
     label('🥣 THE BOWL', -85, 24, 70, '#b15cff');
     label('💨 BOOST & BUMPER PARK', 0, 20, 85, '#35e0ff');
     label('🎢 SKYLOOP COASTER', 134, 18, 0, '#35e0ff');
+    label('🛣️ CANYON JUMP RUN', -145, 19, -4, '#ff7a2f');
   };
 
   /* ---------- perimeter ---------- */
@@ -351,10 +353,27 @@
 
     hfSurface({
       cx: C.ramp.cx, cz: C.ramp.cz, rot: 0, hw: C.ramp.halfWidth, hl: C.ramp.halfLength, nx: 14, nz: 20,
-      fn: (lx, lz) => C.ramp.height(lz), c1: 0x35e0ff, c2: 0x7df3ff
+      blockAbove: false, fn: (lx, lz) => C.ramp.height(lz), c1: 0x35e0ff, c2: 0x7df3ff
     });
 
     C.gates.forEach(g => jumpGate(g.x, g.z, g.y, g.nx, g.nz, g.halfWidth, g.color));
+  }
+
+  /* ---------- canyon runway with sequential jump ramps ---------- */
+  function buildCanyonStuntTrack() {
+    const x = -145, rampH = 10, rampL = 18, deckHalf = 10;
+    const launches = [-55, 7];
+    launches.forEach(cz => {
+      hfSurface({ cx: x, cz, rot: 0, hw: 8, hl: rampL / 2, nx: 12, nz: 18, blockAbove: false, fn: rampFn(rampH, rampL), c1: 0xff7a2f, c2: 0xffc15c });
+      deck(x, cz + 20, 8, deckHalf, rampH, { color: 0x3e579d, trim: 0xffd23f, thick: 1.4 });
+      hfSurface({ cx: x, cz: cz + 39, rot: PI, hw: 8, hl: rampL / 2, nx: 12, nz: 18, blockAbove: false, fn: rampFn(rampH, rampL), c1: 0xff4fa3, c2: 0xff93c9 });
+    });
+    rail(x - 8.2, -35, 0.35, 10, rampH, 0x35e0ff);
+    rail(x + 8.2, -35, 0.35, 10, rampH, 0x35e0ff);
+    rail(x - 8.2, 27, 0.35, 10, rampH, 0x35e0ff);
+    rail(x + 8.2, 27, 0.35, 10, rampH, 0x35e0ff);
+    jumpGate(x, -35, rampH, 1, 0, 8, 0x35e0ff);
+    jumpGate(x, 27, rampH, 1, 0, 8, 0xffd23f);
   }
 
   /* ---------- goals ---------- */
@@ -483,8 +502,6 @@
       cyl(0.18, 0.18, 6, 0xffffff, cx + Math.cos(a) * 20, t.top + 3, cz + Math.sin(a) * 20, 6);
       box(2.8, 1.6, 0.1, i % 2 ? 0xff3b4e : 0x3a7bff, cx + Math.cos(a) * 20 + 1.4, t.top + 5.2, cz + Math.sin(a) * 20);
     }
-    const gate = t.jumpGate, phi = gate.phi, r = gate.radius;
-    jumpGate(cx + r * Math.cos(phi), cz + r * Math.sin(phi), t.pitch * 1.5, Math.cos(phi), Math.sin(phi), (t.rOut - t.rIn) / 2, 0x35e0ff);
   }
 
   /* ---------- boost & bumper park: mushrooms, tunnels ---------- */
@@ -548,6 +565,7 @@
     const coaster = M.coaster;
     const low = coaster.point(3 * PI / 2), high = coaster.point(PI / 2);
     [[0, 46, 0], [0, 80, 0], [-25, 95, PI / 2], [25, 95, -PI / 2], [-90, 46, PI], [102, -104, 0], [85, 18, 0], [-30, -22, PI / 2], [30, 22, -PI / 2],
+      [-145, -55, 0], [-145, 7, 0],
       [low.x, low.z, PI / 2, low.y], [high.x, high.z, -PI / 2, high.y]].forEach(p => {
       const yaw = p[2];
       const y0 = p[3] || 0;
@@ -572,6 +590,8 @@
     add(0, 26, 0, 0, 1, 7, 0xff4fa3);
     add(85, 12, 50, 1, 0, 7, 0xb15cff);
     add(0, 21, -45, 0, 1, 6, 0x2fd16a);
+    add(-145, 13, -35, 0, 1, 6, 0xffd23f);
+    add(-145, 13, 27, 0, 1, 6, 0x35e0ff);
     const t = M.tower;
     [PI, 3 * PI, 5 * PI].forEach((phi, i) => {
       const h = phi / (2 * PI) * t.pitch;
@@ -584,6 +604,7 @@
       [-30, 1.8, 25], [30, 1.8, -25], [30, 1.8, 25], [-30, 1.8, -25], [0, 1.8, -52], [62, 1.8, -42], [-60, 1.8, -50],
       [-48, 1.8, 50], [42, 1.8, 72], [-40, 1.8, 78], [0, 1.8, 112], [100, 1.8, 0], [-108, 1.8, -5], [70, 1.8, -16],
       [-90, 13.8, -29], [0, 9.8, -75], [0, 15.8, -45], [60, 21.8, 5], [85, 2, 50],
+      [-145, 11.8, -35], [-145, 11.8, 27], [-145, 1.8, 55],
       [M.coaster.cx, M.coaster.point(PI / 2).y + 1.8, M.coaster.cz + M.coaster.rz],
       [M.coaster.cx, M.coaster.point(3 * PI / 2).y + 1.8, M.coaster.cz - M.coaster.rz]
     ];
