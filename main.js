@@ -54,9 +54,9 @@
     $('crownInfo').textContent = h === -1 ? '👑 Crown is free — explore the Spiral Tower!' : '👑 ' + (k ? k.name : 'Someone') + (h === G.Net.myPid ? ' (you) wear the crown!' : ' wears the crown!');
   }
   function playersHUD() {
-    const el = $('plist'); let html = '<div class="h">PLAYERS ' + Net.roster.size + '/5' + (Net.roster.size >= 5 ? ' · ROOM FULL' : '') + '</div>';
+    const el = $('plist'); let html = '<div class="h">PLAYERS ' + Net.roster.size + '/' + Net.MAX + (Net.roster.size >= Net.MAX ? ' · ROOM FULL' : '') + '</div>';
     const list = Array.from(Net.roster.values()).sort((a, b) => a.pid - b.pid);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < Net.MAX; i++) {
       const p = list[i];
       if (p) html += '<div class="p' + (p.pid === Net.myPid ? ' me' : '') + '"><span class="dot" style="background:' + p.color + '"></span>' + escapeHtml(p.name) +
         (p.pid === 0 ? ' 🏠' : '') + (G.Crown.holder === p.pid ? ' 👑' : '') + (p.pid === Net.myPid ? ' (you)' : '') + '</div>';
@@ -142,6 +142,19 @@
     closeMenus();
   };
   $('btnReset').onclick = () => { edge.reset = true; closeMenus(); };
+  function setHideMap(hidden, broadcast) {
+    Net.hideMap = !!hidden;
+    G.hideMap = Net.hideMap;
+    $('minimap').classList.toggle('hidden', Net.hideMap);
+    $('btnHideMap').lastElementChild.textContent = Net.hideMap ? 'Hide map: on' : 'Hide map: off';
+    if (broadcast && Net.isHost) Net.toAll({ t: 'mapVisibility', hidden: Net.hideMap });
+  }
+  $('btnHideMap').onclick = () => {
+    if (!Net.isHost) return;
+    setHideMap(!Net.hideMap, true);
+    closeMenus();
+    G.UI.toast(Net.hideMap ? '🫣 Map and name tags hidden for hide and seek' : '🗺️ Map and name tags visible');
+  };
   $('btnLeave').onclick = () => { Net.leave(); location.reload(); };
   $('homeBtn').onclick = () => location.reload();
   window.addEventListener('beforeunload', () => Net.leave());
@@ -273,6 +286,8 @@
       case 'bump':
         if (validBump(m, pid)) Net.toAll(m, pid);
         break;
+      case 'mapVisibility':
+        break;
       case 'box':
         if (G.Boxes.hostTake(m.id)) {
           const type = G.Toys.random();
@@ -298,6 +313,9 @@
         break;
       case 'c': G.Crown.setState(m.h, m.x || 0, m.y || 0, m.z || 0); break;
       case 'bump': G.Local && G.Local.applyBump(m); break;
+      case 'mapVisibility':
+        if (typeof m.hidden === 'boolean') setHideMap(m.hidden, false);
+        break;
       case 'toy': G.Local && G.Local.giveToy(m.type); break;
       case 'wave': G.Toys.onWave(m.pid, m.x, m.y, m.z); break;
     }
@@ -330,6 +348,8 @@
     syncRoster();
     G.me = G.players.get(Net.myPid);
     $('playerName').textContent = G.me.name;
+    $('btnHideMap').classList.toggle('hidden', !Net.isHost);
+    setHideMap(Net.hideMap, false);
     $('btnTouch').lastElementChild.textContent = document.body.classList.contains('touch') ? 'Touch controls on' : 'Touch controls off';
     G.Local = new G.Drive(G.me);
     G.Ball.reset();

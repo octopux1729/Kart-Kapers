@@ -4,11 +4,11 @@
   const G = (window.G = window.G || {});
   const PREFIX = 'kartkapers-v1-';
   const CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const MAX_PLAYERS = 5;
+  const MAX_PLAYERS = 6;
 
   const Net = (G.Net = {
     MAX: MAX_PLAYERS,
-    isHost: false, joined: false, left: false,
+    isHost: false, joined: false, left: false, hideMap: false,
     peer: null, myPid: 0, room: '',
     roster: new Map(),      // pid -> {pid,name,color}
     conns: new Map(),       // host: pid -> DataConnection
@@ -30,7 +30,7 @@
 
     /* ---------- HOST ---------- */
     createRoom(info) {
-      this.left = false;
+      this.left = false; this.hideMap = false;
       return new Promise((resolve, reject) => {
         let tries = 0;
         const attempt = () => {
@@ -67,7 +67,7 @@
             if (conn.pid !== undefined) return;
             let pid = -1;
             for (let i = 1; i < MAX_PLAYERS; i++) if (!this.roster.has(i)) { pid = i; break; }
-            if (pid < 0) {                       // room locked – 5/5
+            if (pid < 0) {                       // room locked – 6/6
               try { conn.send({ t: 'full' }); } catch (e) {}
               setTimeout(() => { try { conn.close(); } catch (e) {} }, 500);
               return;
@@ -76,7 +76,7 @@
             this.conns.set(pid, conn);
             this.seen.set(pid, performance.now());
             this.roster.set(pid, { pid, name: this.cleanName(msg.name), color: this.cleanColor(msg.color) });
-            conn.send({ t: 'welcome', pid, roster: this.rosterList() });
+            conn.send({ t: 'welcome', pid, roster: this.rosterList(), hideMap: this.hideMap });
             this.toAll({ t: 'roster', list: this.rosterList() }, pid);
             this.cb.onRoster && this.cb.onRoster();
             this.cb.onPlayerJoined && this.cb.onPlayerJoined(pid);
@@ -122,7 +122,7 @@
 
     /* ---------- GUEST ---------- */
     joinRoom(code, info) {
-      this.left = false;
+      this.left = false; this.hideMap = false;
       return new Promise((resolve, reject) => {
         let done = false;
         const peer = new Peer({ debug: 0 });
@@ -150,11 +150,12 @@
               if (done) return;
               done = true; clearTimeout(timer);
               this.isHost = false; this.joined = true; this.myPid = msg.pid; this.room = code;
+              this.hideMap = !!msg.hideMap;
               this.setRoster(msg.roster);
               this.startGuestBeat();
               resolve();
             } else if (msg.t === 'full') {
-              fail('This room is full (5/5 players).');
+              fail('This room is full (' + MAX_PLAYERS + '/' + MAX_PLAYERS + ' players).');
             } else if (msg.t === 'roster') {
               this.setRoster(msg.list);
               this.cb.onRoster && this.cb.onRoster();

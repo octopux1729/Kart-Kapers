@@ -137,6 +137,7 @@
 
     render(dt, time) {
       const r = this.root;
+      this.tag.visible = !G.hideMap;
       r.position.set(this.x, this.y, this.z);
       r.rotation.set(this.pitch + this.flip, this.yaw, this.roll);
       r.scale.setScalar(this.scale);
@@ -190,7 +191,6 @@
       this.vx = this.vy = this.vz = 0; this.grounded = true; this.drifting = false; this.airT = 0; this.lock = 0;
       this.diveT = 0;
       this.n.x = 0; this.n.y = 1; this.n.z = 0; this.padT = 0; this.driftBoost = 0;
-      G.Map.rings.forEach(r => (r.ps = null));
     }
 
     update(dt, inp) {
@@ -473,18 +473,6 @@
             this.padT = Math.max(this.padT, 1.4);
           }
         }
-      }
-      // stunt rings
-      for (const r of M.rings) {
-        r.cd -= dt;
-        const dx = k.x - r.x, dz = k.z - r.z, s = dx * r.nx + dz * r.nz, tt = -dx * r.nz + dz * r.nx;
-        const dy = k.y + 0.9 * k.scale - r.y, d = Math.hypot(tt, dy);
-        if (r.ps !== null && r.ps * s < 0 && d < r.r + 1.2 * k.scale && r.cd <= 0) {
-          r.cd = 1.5; r.flash = 0.5; this.nitro = 100; this.score += 500;
-          G.UI.banner('RING MASTER! +500', ''); A.ring();
-          FX.burst(r.x, r.y, r.z, 40, 0xffd23f, 16, 0.9, 0.9, 0);
-        }
-        r.ps = s;
       }
       // mystery boxes
       if (!this.toy && this.boxCd <= 0) {
