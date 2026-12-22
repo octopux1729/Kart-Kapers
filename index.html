@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Kart Kapers – Multiplayer Kart Stunt Sandbox</title>
-<meta name="description" content="A peer-to-peer 3D kart stunt sandbox for up to 5 friends. No server, no sign-up.">
+<meta name="description" content="A peer-to-peer 3D kart stunt sandbox for up to 6 players. No server, no sign-up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
 <div id="home">
   <div class="card">
     <h1 class="logo">KART KAPERS</h1>
-    <p class="tag">Bumper-kart stunt sandbox · up to 5 friends · no server needed</p>
+    <p class="tag">Bumper-kart stunt sandbox · up to 6 players · no server needed</p>
 
     <label class="lbl" for="nameInput">Player name</label>
     <input id="nameInput" class="inp" maxlength="12" placeholder="Speedy" autocomplete="off">
@@ -65,6 +65,7 @@
       <button class="setting-action" id="btnReset" title="Reset kart (R)"><span class="action-icon">🔄</span><span>Reset kart</span></button>
       <button class="setting-action" id="btnMute" title="Mute"><span class="action-icon">🔊</span><span>Sound on</span></button>
       <button class="setting-action" id="btnTouch" title="Toggle touch controls"><span class="action-icon">📱</span><span>Touch controls on</span></button>
+      <button class="setting-action hidden" id="btnHideMap" title="Hide the map and player name tags for hide and seek"><span class="action-icon">🗺️</span><span>Hide map: off</span></button>
       <button class="setting-action danger" id="btnLeave" title="Leave room"><span class="action-icon">🚪</span><span>Leave room</span></button>
     </div>
   </div>

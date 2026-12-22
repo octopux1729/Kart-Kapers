@@ -4,7 +4,7 @@
   const G = (window.G = window.G || {});
   const T = THREE;
   const PI = Math.PI, STEP = 1.2;
-  const M = (G.Map = { surfaces: [], walls: [], pads: [], rings: [], boxSpots: [], clouds: [], BOUND: 180, labels: [] });
+  const M = (G.Map = { surfaces: [], walls: [], pads: [], boxSpots: [], clouds: [], BOUND: 260, labels: [] });
   const Q = { h: 0, blocked: false };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -44,7 +44,7 @@
     coaster.gates.push({ x: p.x, z: p.z, y: p.y, nx: -tz / len, nz: tx / len, halfWidth: coaster.width / 2, color: i ? 0xff4fa3 : 0xffd23f });
   });
   M.spawn = function (pid) {
-    const a = pid * PI * 2 / 5 + 0.6, r = 17;
+    const a = pid * PI * 2 / 6 + 0.6, r = 17;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     return { x, z, yaw: Math.atan2(-x, -z) };
   };
@@ -170,7 +170,7 @@
     const rot = o.rot || 0, c = Math.cos(rot), s = Math.sin(rot);
     M.surfaces.push({
       solid: o.solid !== false,
-      blockAbove: o.blockAbove === true,
+      blockAbove: o.blockAbove !== false,
       h(x, z) {
         const dx = x - o.cx, dz = z - o.cz;
         const lx = dx * c - dz * s, lz = dx * s + dz * c;
@@ -289,7 +289,8 @@
     buildPark();
     buildPlatforms();
     buildPads();
-    buildRings();
+    buildHideouts();
+    buildPickups();
     buildDecor();
 
     label('⚽ SOCCER PLAZA', 0, 24, 0, '#47bd52');
@@ -550,6 +551,57 @@
     });
   }
 
+  /* ---------- cabins and cover for hide-and-seek ---------- */
+  function buildHideouts() {
+    const cabin = (cx, cz, tint, rot) => {
+      const g = new T.Group();
+      g.position.set(cx, 0, cz); g.rotation.y = rot || 0;
+      const wall = (w, h, d, x, y, z, color) => {
+        box(w, h, d, color || tint, x, y, z, g);
+        addBox(cx + x * Math.cos(rot || 0) + z * Math.sin(rot || 0), cz - x * Math.sin(rot || 0) + z * Math.cos(rot || 0), w / 2, d / 2, rot || 0, y - h / 2, y + h / 2, 0.25);
+      };
+      wall(19, 8, 1, 0, 4, -10);
+      wall(1, 8, 19, -10, 4, 0);
+      wall(1, 8, 19, 10, 4, 0);
+      wall(6, 8, 1, -6.5, 4, 10);
+      wall(6, 8, 1, 6.5, 4, 10);
+      wall(7, 2, 1, 0, 7, 10);
+      const roof = box(24, 1.4, 24, 0x332a45, 0, 8.5, 0, g);
+      roof.rotation.z = 0.04;
+      S.add(g);
+    };
+    cabin(205, 190, 0x8c623e, 0);
+    cabin(-205, 190, 0x73548f, PI / 2);
+    cabin(210, -195, 0x357d82, PI);
+    cabin(-205, -195, 0x8b4e56, -PI / 2);
+
+    const maze = (cx, cz) => {
+      const segments = [
+        [0, -26, 34, 2], [-17, -10, 2, 32], [17, 7, 2, 38],
+        [-2, 12, 26, 2], [-15, 25, 16, 2], [15, -20, 22, 2],
+        [0, 0, 2, 20]
+      ];
+      segments.forEach(([x, z, w, d], i) => {
+        box(w, 6, d, i % 2 ? 0x50736a : 0x607a4d, cx + x, 3, cz + z);
+        addBox(cx + x, cz + z, w / 2, d / 2, 0, 0, 6, 0.3);
+      });
+    };
+    maze(0, -215);
+    maze(205, 10);
+
+    const rockPatch = (cx, cz) => {
+      for (let i = 0; i < 9; i++) {
+        const x = cx + (i % 3 - 1) * 10, z = cz + (Math.floor(i / 3) - 1) * 9;
+        const radius = 3 + (i % 2);
+        const rock = new T.Mesh(new T.DodecahedronGeometry(radius, 1), mat(i % 2 ? 0x767c86 : 0x626b78));
+        rock.position.set(x, radius * 0.62, z); rock.scale.y = 0.7; S.add(rock);
+        addCircle(x, z, radius * 0.8, -1, radius * 1.25, 0.35);
+      }
+    };
+    rockPatch(-215, -50);
+    rockPatch(210, 105);
+  }
+
   /* ---------- boost pads ---------- */
   function buildPads() {
     M.padTex = canvasTex(128, 256, (g, w, h) => {
@@ -576,30 +628,8 @@
     });
   }
 
-  /* ---------- stunt rings ---------- */
-  function buildRings() {
-    const add = (x, y, z, nx, nz, r, color) => {
-      const m = new T.Mesh(new T.TorusGeometry(r, 0.6, 10, 30), new T.MeshBasicMaterial({ color, fog: false }));
-      m.position.set(x, y, z); m.rotation.y = Math.atan2(nx, nz); S.add(m);
-      const glow = new T.Mesh(new T.TorusGeometry(r, 1.3, 8, 30), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, fog: false }));
-      m.add(glow);
-      M.rings.push({ x, y, z, nx, nz, r, mesh: m, ps: null, cd: 0, flash: 0 });
-    };
-    add(-90, 17, -7, 0, 1, 6.5, 0xffd23f);
-    add(0, 11.2, -75, 1, 0, 6, 0x35e0ff);
-    add(0, 26, 0, 0, 1, 7, 0xff4fa3);
-    add(85, 12, 50, 1, 0, 7, 0xb15cff);
-    add(0, 21, -45, 0, 1, 6, 0x2fd16a);
-    add(-145, 13, -35, 0, 1, 6, 0xffd23f);
-    add(-145, 13, 27, 0, 1, 6, 0x35e0ff);
-    const t = M.tower;
-    [PI, 3 * PI, 5 * PI].forEach((phi, i) => {
-      const h = phi / (2 * PI) * t.pitch;
-      add(t.x + 17 * Math.cos(phi), h + 3, t.z + 17 * Math.sin(phi), -Math.sin(phi), Math.cos(phi), 5.2, [0xff7a2f, 0x35e0ff, 0xffd23f][i]);
-    });
-    const coasterRing = M.coaster.point(0);
-    add(coasterRing.x, coasterRing.y + 3, coasterRing.z, 0, 1, 7, 0xffd23f);
-    // mystery box spots (x, y, z)
+  function buildPickups() {
+    // Mystery box spots (x, y, z)
     M.boxSpots = [
       [-30, 1.8, 25], [30, 1.8, -25], [30, 1.8, 25], [-30, 1.8, -25], [0, 1.8, -52], [62, 1.8, -42], [-60, 1.8, -50],
       [-48, 1.8, 50], [42, 1.8, 72], [-40, 1.8, 78], [0, 1.8, 112], [100, 1.8, 0], [-108, 1.8, -5], [70, 1.8, -16],
@@ -608,14 +638,18 @@
       [M.coaster.cx, M.coaster.point(PI / 2).y + 1.8, M.coaster.cz + M.coaster.rz],
       [M.coaster.cx, M.coaster.point(3 * PI / 2).y + 1.8, M.coaster.cz - M.coaster.rz]
     ];
+    M.boxSpots.push(
+      [-205, 1.8, 190], [205, 1.8, 190], [-205, 1.8, -195], [210, 1.8, -195],
+      [-215, 1.8, -50], [210, 1.8, 105], [0, 1.8, -215], [205, 1.8, 10]
+    );
   }
 
   /* ---------- decoration: trees, clouds ---------- */
   function buildDecor() {
     const pts = [];
-    for (let a = -173; a <= 173; a += 8) {
+    for (let a = -253; a <= 253; a += 10) {
       const j = () => (Math.random() - 0.5) * 3;
-      pts.push([a + j(), -174.5 + j()], [a + j(), 174.5 + j()], [-174.5 + j(), a + j()], [174.5 + j(), a + j()]);
+      pts.push([a + j(), -254.5 + j()], [a + j(), 254.5 + j()], [-254.5 + j(), a + j()], [254.5 + j(), a + j()]);
     }
     const n = pts.length;
     const trunk = new T.InstancedMesh(new T.CylinderGeometry(0.5, 0.7, 3, 6), mat(0x8a5a2b), n);
@@ -647,12 +681,6 @@
   /* ---------- per-frame animation ---------- */
   M.update = function (dt, t) {
     if (M.padTex) M.padTex.offset.y += dt * 1.2;
-    for (const r of M.rings) {
-      r.mesh.rotation.z += dt * 0.8;
-      if (r.flash > 0) r.flash -= dt;
-      const s = 1 + Math.sin(t * 3 + r.x) * 0.03 + Math.max(0, r.flash) * 0.5;
-      r.mesh.scale.setScalar(s);
-    }
     for (const c of M.clouds) { c.g.position.x += c.v * dt; if (c.g.position.x > 300) c.g.position.x = -300; }
   };
 })();
